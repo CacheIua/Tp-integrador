@@ -5,18 +5,14 @@ import modelo.Paciente;
 import modelo.Turno;
 import modelo.Recordatorio;
 import modelo.SolicitudCirugia;
-import modelo.Quirofano;
 import agenda.AgendaMedicoAVL;
 import agenda.AgendaConHistorialImpl;
 import planner.MinHeapRecordatorios;
 import quirofano.MinHeapQuirofanos;
-import quirofano.PlanificadorQuirofanoImpl;
-import quirofano.PlanificadorQuirofano;
-import hash.MapaPacientesChaining;
+import quirofano.PlanificadorQuirofanoExtended;
 import sala.SalaEspera;
 import utilidad.Consolidator;
 import utilidad.Sorting;
-
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -285,51 +281,69 @@ public class Main {
 
     // 9) Planificador de quirófano
     static void quirofanoMenu(){
-    PlanificadorQuirofano planner = new PlanificadorQuirofanoImpl(5, LocalDateTime.now(), data.medicos);
-    System.out.println("Comandos: procesar id,matricula,durMin,YYYY-MM-DDTHH:mm  |  topK K  | listaEspera  | salir");
+   Map<String,String> nombres = new HashMap<>();
+for (Map.Entry<String, Medico> e : data.medicos.entrySet()) {
+    nombres.put(e.getKey(), e.getValue().nombre); // o e.getValue().getNombre()
+}
+
+    PlanificadorQuirofanoExtended planner = new PlanificadorQuirofanoExtended(5, nombres);
+    System.out.println("Comandos: procesar id,matricula,durMin,YYYY-MM-DDTHH:mm  |  topK K  | salir");
 
     while(true){
-        System.out.print("quir> "); 
+        System.out.print("quir> ");
         String line = sc.nextLine().trim();
 
-        if(line.equalsIgnoreCase("salir")) 
-            break;
+        if(line.equalsIgnoreCase("salir")) break;
 
         if(line.startsWith("procesar")){
-            try{ 
-                
-                String inside = line.substring(line.indexOf(" ") + 1).trim(); 
-                String[] p = inside.split(",", 4); 
-                planner.procesar(new SolicitudCirugia(
-                    p[0].trim(), 
-                    p[1].trim(), 
-                    Integer.parseInt(p[2].trim()), 
-                    LocalDateTime.parse(p[3].trim())
-                ));
+            try {
+                String inside = line.substring(line.indexOf(" ")+1).trim();
+                String[] p = inside.split(",",4);
+                if (p.length < 4) throw new IllegalArgumentException("Faltan parámetros");
+
+                String id = p[0].trim();
+                String matricula = p[1].trim();
+
+                int durMin;
+                try {
+                    durMin = Integer.parseInt(p[2].trim());
+                } catch(NumberFormatException nfe) {
+                    System.out.println("Duración inválida. Debe ser un número entero de minutos.");
+                    continue;
+                }
+
+                LocalDateTime deadline;
+                try {
+                    deadline = LocalDateTime.parse(p[3].trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                } catch(Exception ex) {
+                    System.out.println("Fecha inválida. Use el formato YYYY-MM-DDTHH:mm");
+                    continue;
+                }
+
+                SolicitudCirugia s = new SolicitudCirugia(id, matricula, durMin, deadline);
+
+                boolean ok = planner.procesar(s);
+
+                if (ok) {
+                    System.out.println("✔ Solicitud " + s.getId() + " asignada correctamente");
+                } else {
+                    System.out.println("✖ Solicitud " + s.getId() + " no pudo ser asignada, agregada a lista de espera.");
+                }
+
+            } catch(Exception e) {
+                System.out.println("Formato inválido. Ejemplo: procesar T001,B002,30,2025-12-15T10:00");
             }
-            catch(Exception e){ 
-                System.out.println("Formato invalido. Use: procesar id,matricula,durMin,YYYY-MM-DDTHH:mm"); 
+        } else if(line.startsWith("topK")) {
+            try {
+                int k = Integer.parseInt(line.split("\\s+")[1]);
+                List<String> top = planner.topKMedicosBloqueados(k);
+                for(String s : top) System.out.println(s);
+            } catch(Exception e) {
+                System.out.println("Formato: topK K");
             }
-        } 
-        else if(line.startsWith("topK")){
-            try{ 
-                int k = Integer.parseInt(line.split("\\s+")[1]); 
-                List<String> top = planner.topKMedicosBloqueados(k); 
-                for(String s: top) System.out.println(s); 
-            }
-            catch(Exception e){ 
-                System.out.println("Formato: topK K"); 
-            }
-        } 
-        else if(line.equals("listaEspera")){
-            List<SolicitudCirugia> l = ((PlanificadorQuirofanoImpl)planner).getListaEspera(); 
-            if(l.isEmpty()) 
-                System.out.println("Lista vacia"); 
-            else 
-                for(SolicitudCirugia s: l) 
-                    System.out.println(s.id + " - " + s.matricula + " dl:" + s.deadline); 
-        } 
-        else
+        } else {
             System.out.println("Comando desconocido");
+        }
     }
-}}
+}
+}

@@ -17,4 +17,17 @@ public class SolicitudCirugia {
         this.durMin = durMin;
         this.deadline = deadline;
     }
+    public int getDuracionMin() {
+        return durMin;
+    }
+    public String getId() {
+        return id;
+    }
+    public LocalDateTime getDeadline() {
+        return deadline;
+    }
+
+     public String getMatriculaMedico() {
+        return matricula;
+    }
 }
